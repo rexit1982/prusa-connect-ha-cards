@@ -36,7 +36,7 @@
  */
 
 const CARD_TAG = "pcl-printers-card";
-const CARD_VERSION = "0.10.1";
+const CARD_VERSION = "0.11.0";
 const STORE_KEY = `${CARD_TAG}:selected`;
 
 // Browser storage can be missing or refuse; the pager then starts on the first printer.
@@ -1035,7 +1035,7 @@ const STYLE = `
   /* Prusa Connect's state badge: a tinted fill, a 4px edge in the state's colour, and a hollow dashed one for a printer that is away. */
   .status {
     display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 3px; white-space: nowrap;
-    font-size: 12px; font-weight: 500; line-height: 1.4;
+    font-size: 13px; font-weight: 500; line-height: 1.4;
     color: var(--ttext); background: var(--tbg); border: 1px solid var(--tbg); border-left: 4px solid var(--tedge);
   }
   .status.tone-offline { border: 1px dashed var(--t-offline-edge); }
@@ -1045,7 +1045,7 @@ const STYLE = `
   .camera > * + * { margin-top: 8px; }
   .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .job { display: flex; flex-direction: column; gap: 4px; }
-  .jobline { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-family: var(--pcl-mono); font-size: 12px; color: var(--secondary-text-color); }
+  .jobline { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-family: var(--pcl-mono); font-size: 13px; color: var(--secondary-text-color); }
   .file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pct { flex: 0 0 auto; color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
   .bar { height: 6px; border-radius: 3px; background: var(--divider-color, rgba(127,127,127,.25)); overflow: hidden; }
@@ -1058,14 +1058,14 @@ const STYLE = `
   .facts .left { font-weight: 600; }
   .facts span:not(.left) { color: var(--secondary-text-color); font-size: 0.85em; }
   /* Prusa Connect's reading boxes: one line, an icon and the value, monospace. */
-  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
   .stat {
     display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0;
     padding: 4px 6px; border-radius: 3px; cursor: pointer;
     border: 1px solid var(--divider-color, rgba(127,127,127,.3));
-    font-family: var(--pcl-mono); font-size: 12px; font-variant-numeric: tabular-nums;
+    font-family: var(--pcl-mono); font-size: 14px; font-variant-numeric: tabular-nums;
   }
-  .stat ha-icon { --mdc-icon-size: 14px; color: var(--secondary-text-color); flex: none; }
+  .stat ha-icon { --mdc-icon-size: 16px; color: var(--secondary-text-color); flex: none; }
   .svalue { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .unit { color: var(--secondary-text-color); font-size: 0.85em; }
   /* Prusa Connect's heater reading: 48°/215°, yellow and pulsing while it heats, blue while it cools. */
@@ -1088,10 +1088,10 @@ const STYLE = `
   .ctl.stop:not([disabled]) { color: var(--error-color, #db4437); }
   .ctl[disabled] { opacity: .4; cursor: default; }
   /* One box per head, as the reading boxes are drawn. */
-  .tools { margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .tools { margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
   .tool {
     display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 5px 8px; border-radius: 3px; cursor: pointer;
-    border: 1px solid var(--divider-color, rgba(127,127,127,.3)); font-size: 12px;
+    border: 1px solid var(--divider-color, rgba(127,127,127,.3)); font-size: 14px;
   }
   .tool.active { border-left: 4px solid var(--t-active-edge); padding-left: 5px; }
   .tool.wide { grid-column: 1 / -1; }
@@ -1113,16 +1113,16 @@ const STYLE = `
   .hrow.qrow { grid-template-columns: 76px minmax(0, 1fr) auto auto; }
   /* The queue's timeline: Prusa Connect's primary for the file printing, a lighter one for those that wait. */
   .timeline { padding: 6px 6px 8px; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.15)); }
-  .tl-axis { position: relative; height: 16px; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
+  .tl-axis { position: relative; height: 18px; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
   .tl-tick {
-    position: absolute; top: 0; height: 16px; padding-left: 3px; font-size: 11px; line-height: 14px; white-space: nowrap;
+    position: absolute; top: 0; height: 18px; padding-left: 3px; font-size: 12px; line-height: 16px; white-space: nowrap;
     color: var(--secondary-text-color); border-left: 1px solid var(--divider-color, rgba(127,127,127,.3));
     font-variant-numeric: tabular-nums;
   }
-  .tl-lane { position: relative; height: 26px; margin-top: 4px; }
+  .tl-lane { position: relative; height: 28px; margin-top: 4px; }
   .tl-slot {
     position: absolute; top: 0; bottom: 0; display: flex; align-items: center; overflow: hidden; border-radius: 2px;
-    font-size: 11px; white-space: nowrap; box-shadow: inset -2px 0 0 var(--ha-card-background, var(--card-background-color, #1c1c1f));
+    font-size: 12px; white-space: nowrap; box-shadow: inset -2px 0 0 var(--ha-card-background, var(--card-background-color, #1c1c1f));
   }
   .tl-slot span { overflow: hidden; text-overflow: ellipsis; padding: 0 6px; }
   .tl-slot.active { background: var(--p-printing); color: #fff; }
@@ -1150,7 +1150,7 @@ const STYLE = `
     padding: 5px 6px; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.15));
   }
   .hrow:last-child { border-bottom: none; }
-  .status.mini { justify-content: center; padding: 1px 6px; font-size: 11px; }
+  .status.mini { justify-content: center; padding: 1px 6px; font-size: 12px; }
   .hfile { font-family: var(--pcl-mono); font-size: 0.92em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hmeta { color: var(--secondary-text-color); font-size: 0.88em; white-space: nowrap; font-variant-numeric: tabular-nums; }
   @media (max-width: 480px) {
@@ -1167,7 +1167,7 @@ const STYLE = `
   }
   .muted { color: var(--secondary-text-color); }
   .dot {
-    display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; margin-right: 5px; vertical-align: -0.05em;
+    display: inline-block; width: 1em; height: 1em; border-radius: 50%; margin-right: 6px; vertical-align: -0.15em;
     box-shadow: 0 0 0 1px rgba(127,127,127,.6);
   }
 `;

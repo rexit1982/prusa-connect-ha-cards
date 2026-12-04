@@ -68,7 +68,7 @@ ready to install. Or add it yourself:
 1. Download `prusa-connect-ha-cards.js` from the
    [latest release](https://github.com/rexit1982/prusa-connect-ha-cards/releases/latest) into
    `/config/www/`.
-2. Under **Settings > Dashboards > ⋮ > Resources**, add `/local/prusa-connect-ha-cards.js?v=0.10.1`
+2. Under **Settings > Dashboards > ⋮ > Resources**, add `/local/prusa-connect-ha-cards.js?v=0.11.0`
    as a **JavaScript module**. Change the `?v=` part whenever you update the file, so browsers fetch
    the new one.
 
