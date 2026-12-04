@@ -36,7 +36,7 @@
  */
 
 const CARD_TAG = "pcl-printers-card";
-const CARD_VERSION = "0.11.0";
+const CARD_VERSION = "0.12.0";
 const STORE_KEY = `${CARD_TAG}:selected`;
 
 // Browser storage can be missing or refuse; the pager then starts on the first printer.
@@ -575,7 +575,7 @@ class PclPrintersCard extends HTMLElement {
       </div>
       <div class="top ${camera ? "with-camera" : ""}">
         ${camera}
-        <div class="side">${job}${stats}${controls}${this._queueHtml(p, offline)}${this._historyHtml(p)}</div>
+        <div class="side">${this._promptHtml(p, offline)}${job}${stats}${controls}${this._queueHtml(p, offline)}${this._historyHtml(p)}</div>
       </div>
       ${this._toolsHtml(p)}`;
   }
@@ -743,6 +743,29 @@ class PclPrintersCard extends HTMLElement {
       </div>`;
   }
 
+  // What the printer shows on its screen while it waits for a person, such as a
+  // filament runout or a filter reminder, with its buttons, so it can be answered
+  // from here. Every press asks first: a button such as Cancel can end a print.
+  _promptHtml(p, offline) {
+    const id = p.find("sensor", "prompt");
+    const s = this._st(id);
+    if (offline || !s || MISSING.has(s.state)) return "";
+    const a = s.attributes || {};
+    const text = a.text && a.text !== s.state ? `<div class="ptext">${esc(a.text)}</div>` : "";
+    const buttons = (a.buttons || [])
+      .map((b) => `<button class="ctl" data-prompt="${esc(id)}" data-button="${esc(b)}" data-confirm="${esc(`Press ${b} on ${p.name}?`)}">${esc(b)}</button>`)
+      .join("");
+    return `
+      <div class="prompt tone-attention">
+        <div class="ptitle" data-more="${esc(id)}">
+          <ha-icon icon="mdi:message-alert-outline"></ha-icon><span>${esc(s.state)}</span>
+          ${a.code ? `<span class="pcode">#${esc(a.code)}</span>` : ""}
+        </div>
+        ${text}
+        ${buttons ? `<div class="pbuttons">${buttons}</div>` : `<div class="ptext">Answer it on the printer.</div>`}
+      </div>`;
+  }
+
   // Recent prints, as Prusa Connect's jobs table lists them: how each ended,
   // the file, when it started and how long it ran.
   _historyHtml(p) {
@@ -899,6 +922,25 @@ class PclPrintersCard extends HTMLElement {
     if (pick) {
       if (pick.dataset.select) this._select(pick.dataset.select);
       else this._step(Number(pick.dataset.step));
+      return;
+    }
+    const answer = path.find((el) => el?.dataset?.prompt);
+    if (answer) {
+      ev.stopPropagation();
+      const d = answer.dataset;
+      const tap = {
+        action: "perform-action",
+        perform_action: "prusa_connect.answer_prompt",
+        data: { entity_id: d.prompt, button: d.button },
+        confirmation: { text: d.confirm },
+      };
+      this.dispatchEvent(
+        new CustomEvent("hass-action", {
+          bubbles: true,
+          composed: true,
+          detail: { config: { entity: d.prompt, tap_action: tap }, action: "tap" },
+        }),
+      );
       return;
     }
     const queued = path.find((el) => el?.dataset?.remove || el?.dataset?.move);
@@ -1084,6 +1126,17 @@ const STYLE = `
     background: none; color: var(--primary-text-color); font: inherit; cursor: pointer;
   }
   .ctl ha-icon { --mdc-icon-size: 20px; }
+  /* A prompt the printer waits on, in Prusa Connect's attention colors. */
+  .prompt {
+    display: grid; gap: 8px; padding: 10px 12px; border-radius: 4px;
+    background: var(--tbg); color: var(--ttext); border: 1px solid var(--tedge); border-left-width: 4px;
+  }
+  .ptitle { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; min-width: 0; }
+  .ptitle ha-icon { --mdc-icon-size: 20px; color: var(--tedge); flex: none; }
+  .pcode { margin-left: auto; font-family: var(--pcl-mono); font-size: 12px; font-weight: 400; opacity: .8; }
+  .ptext { white-space: pre-line; }
+  .pbuttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pbuttons .ctl { color: var(--ttext); border-color: var(--tedge); }
   .ctl:hover:not([disabled]) { background: var(--secondary-background-color, rgba(127,127,127,.1)); }
   .ctl.stop:not([disabled]) { color: var(--error-color, #db4437); }
   .ctl[disabled] { opacity: .4; cursor: default; }
@@ -1258,9 +1311,12 @@ class PclQueueCard extends PclPrintersCard {
     const open = this._open.has(p.deviceId);
     const waiting = entries.filter((e) => e.state === "waiting").length;
     const progress = BUSY.has(state) ? num(this._st(p.find("sensor", "progress"))?.state) : null;
+    const promptState = this._st(p.find("sensor", "prompt"))?.state;
+    const prompt = offline || MISSING.has(promptState) ? null : promptState;
     const facts = [
       `${STATE_LABEL[state] || titleCase(state)}${progress !== null ? ` ${Math.round(progress)}%` : ""}`,
       !offline && queue.attributes?.ready && state !== "ready" ? "ready" : "",
+      prompt ? `Prompt: ${prompt}` : "",
       waiting ? `${waiting} waiting` : "",
     ].filter(Boolean).join(" · ");
     const name = `
@@ -1278,6 +1334,7 @@ class PclQueueCard extends PclPrintersCard {
       const ctls = offline ? "" : this._queueCtls(p);
       detail = `
         <div class="fdetail">
+          ${this._promptHtml(p, offline)}
           ${ctls ? `<div class="controls">${ctls}</div>` : ""}
           ${entries.length ? this._queueHtml(p, offline, { timeline: false, title: false }) : `<div class="muted fnone">Nothing in the queue.</div>`}
           <div class="flinks"><span class="flink" data-more="${esc(id)}">Queue details</span></div>
