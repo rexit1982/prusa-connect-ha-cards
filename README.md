@@ -42,8 +42,9 @@ the integration's *Last print* sensor, the prompt its *Prompt* sensor, and the q
 in Prusa Connect. These are in pull requests to the integration (print history
 [#23](https://github.com/prusa3d/prusa-connect-homeassistant/pull/23), print queue
 [#25](https://github.com/prusa3d/prusa-connect-homeassistant/pull/25), flow factor
-[#21](https://github.com/prusa3d/prusa-connect-homeassistant/pull/21)). Until they're released, the
-cards leave those parts out.
+[#21](https://github.com/prusa3d/prusa-connect-homeassistant/pull/21)), and the prompt is proposed in
+[#26](https://github.com/prusa3d/prusa-connect-homeassistant/issues/26). Until they're released, the cards
+leave those parts out.
 
 ## Install
 
