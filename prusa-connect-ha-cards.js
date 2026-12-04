@@ -36,7 +36,7 @@
  */
 
 const CARD_TAG = "pcl-printers-card";
-const CARD_VERSION = "0.12.0";
+const CARD_VERSION = "0.12.1";
 const STORE_KEY = `${CARD_TAG}:selected`;
 
 // Browser storage can be missing or refuse; the pager then starts on the first printer.
@@ -752,14 +752,19 @@ class PclPrintersCard extends HTMLElement {
     if (offline || !s || MISSING.has(s.state)) return "";
     const a = s.attributes || {};
     const text = a.text && a.text !== s.state ? `<div class="ptext">${esc(a.text)}</div>` : "";
+    // The printer is sent back its own name for a button; the screen's label is shown.
+    const labels = a.labels || [];
     const buttons = (a.buttons || [])
-      .map((b) => `<button class="ctl" data-prompt="${esc(id)}" data-button="${esc(b)}" data-confirm="${esc(`Press ${b} on ${p.name}?`)}">${esc(b)}</button>`)
+      .map((b, i) => {
+        const label = labels[i] || b;
+        return `<button class="ctl" data-prompt="${esc(id)}" data-button="${esc(b)}" data-confirm="${esc(`Press ${label} on ${p.name}?`)}">${esc(label)}</button>`;
+      })
       .join("");
     return `
       <div class="prompt tone-attention">
         <div class="ptitle" data-more="${esc(id)}">
           <ha-icon icon="mdi:message-alert-outline"></ha-icon><span>${esc(s.state)}</span>
-          ${a.code ? `<span class="pcode">#${esc(a.code)}</span>` : ""}
+          ${a.code && a.code !== s.state ? `<span class="pcode">#${esc(a.code)}</span>` : ""}
         </div>
         ${text}
         ${buttons ? `<div class="pbuttons">${buttons}</div>` : `<div class="ptext">Answer it on the printer.</div>`}
