@@ -1,0 +1,29 @@
+name: Release
+
+# Push a tag such as v0.10.0 to publish a release. The tag must match
+# CARD_VERSION in the card, so the version Home Assistant logs in the browser
+# console is the one the Marketplace installed.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Tag and card versions agree
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          card=$(sed -n 's/^const CARD_VERSION = "\(.*\)";$/\1/p' prusa-connect-ha-cards.js)
+          test "$tag" = "$card" || { echo "tag $tag != CARD_VERSION $card"; exit 1; }
+      - name: The card parses
+        run: node --check prusa-connect-ha-cards.js
+      - name: Publish the release with the card attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" prusa-connect-ha-cards.js --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
