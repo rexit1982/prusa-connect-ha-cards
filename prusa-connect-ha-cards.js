@@ -37,7 +37,7 @@
  */
 
 const CARD_TAG = "pcl-printers-card";
-const CARD_VERSION = "0.13.0";
+const CARD_VERSION = "0.13.1";
 const STORE_KEY = `${CARD_TAG}:selected`;
 
 // Browser storage can be missing or refuse; the pager then starts on the first printer.
@@ -597,7 +597,7 @@ class PclPrintersCard extends HTMLElement {
       </div>
       <div class="top ${camera ? "with-camera" : ""}">
         ${camera}
-        <div class="side">${this._promptHtml(p, offline)}${job}${this._objectsHtml(p, state)}${stats}${controls}${this._queueHtml(p, offline)}${this._historyHtml(p)}</div>
+        <div class="side">${this._promptHtml(p, offline)}${job}${stats}${controls}${this._objectsHtml(p, state)}${this._queueHtml(p, offline)}${this._historyHtml(p)}</div>
       </div>
       ${this._toolsHtml(p)}`;
   }
