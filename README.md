@@ -29,6 +29,8 @@ On a phone:
   - every tool, with its material and color, nozzle and temperature
   - the prompt it shows while it waits for you (a filament runout, a filter reminder), with buttons to
     answer it
+  - the objects of the print on the bed, drawn from their outlines, with a button to cancel any one of
+    them while it prints, as Prusa Connect's printer page does
   - Pause, Resume and Stop while it prints; Set ready and Print next while it's idle
   - its print queue on a timeline, with buttons to reorder or remove files
   - its recent prints, and its camera
@@ -37,7 +39,7 @@ On a phone:
 - **`custom:pcl-queue`**: a view that holds the queue card across the whole width.
 
 A part of a card appears only when the integration gives the entities it needs. Recent prints need
-the integration's *Last print* sensor, the prompt its *Prompt* sensor, and the queue its *Queue* sensor and the
+the integration's *Last print* sensor, the prompt its *Prompt* sensor, the objects its *Objects* sensor, and the queue its *Queue* sensor and the
 [simple-queue](https://github.com/prusa3d/prusa-connect/tree/main/extensions/simple-queue) extension
 in Prusa Connect. These are in pull requests to the integration (print history
 [#23](https://github.com/prusa3d/prusa-connect-homeassistant/pull/23), print queue
@@ -71,7 +73,7 @@ ready to install. Or add it yourself:
 1. Download `prusa-connect-ha-cards.js` from the
    [latest release](https://github.com/rexit1982/prusa-connect-ha-cards/releases/latest) into
    `/config/www/`.
-2. Under **Settings > Dashboards > ⋮ > Resources**, add `/local/prusa-connect-ha-cards.js?v=0.12.1`
+2. Under **Settings > Dashboards > ⋮ > Resources**, add `/local/prusa-connect-ha-cards.js?v=0.13.0`
    as a **JavaScript module**. Change the `?v=` part whenever you update the file, so browsers fetch
    the new one.
 
@@ -92,6 +94,7 @@ It looks best on a view of type **Panel**, which gives it the whole width.
 | `camera_view` | `auto` | `auto` for still images, `live` for the stream. |
 | `history` | `5` | How many recent prints to list. `0` hides them. |
 | `queue` | `true` | Shows the print queue and its controls. |
+| `objects` | `true` | Shows the print's objects on the bed, to cancel one. |
 | `temperature_unit` | `C` | `C` shows every temperature in °C. `native` keeps each sensor's own unit. |
 | `show_offline` | `true` | Shows printers that are offline. |
 

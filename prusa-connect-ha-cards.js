@@ -15,6 +15,7 @@
  *   show_camera: true        # the printer's camera, when it has one
  *   history: 5               # recent prints to list, from the Last print sensor; 0 hides them
  *   queue: true              # the print queue, when the simple-queue extension is installed
+ *   objects: true            # the print's objects on the bed, each one cancellable
  *   camera_view: auto        # auto (still images) or live
  *   temperature_unit: C      # C, or native to keep each sensor's own unit
  *   show_offline: true       # printers that are away
@@ -36,7 +37,7 @@
  */
 
 const CARD_TAG = "pcl-printers-card";
-const CARD_VERSION = "0.12.1";
+const CARD_VERSION = "0.13.0";
 const STORE_KEY = `${CARD_TAG}:selected`;
 
 // Browser storage can be missing or refuse; the pager then starts on the first printer.
@@ -128,6 +129,26 @@ function heaterState(current, target, chamber) {
   if (current > target + HEATING_TOLERANCE) return "cooling";
   return "at-temperature";
 }
+// The states a printer skips an object in: while it prints, and while it waits mid-print.
+const OBJECT_STATES = new Set(["printing", "paused", "attention"]);
+// The room left around the objects in the drawing, as a part of their larger side.
+const BED_MARGIN = 0.15;
+
+// The part of the bed that holds a box of objects, with a margin, in the bed's
+// own shape so the drawing keeps its size. It never reaches past the bed, and
+// never shows less than a fifth of it, so a single small part keeps its context.
+// In drawing coordinates: y runs from the back of the bed down to its front.
+function cropToObjects(box, bedX, bedY) {
+  const margin = Math.max(box.x1 - box.x0, box.y1 - box.y0) * BED_MARGIN;
+  const ratio = bedX / bedY;
+  const w = Math.min(bedX, Math.max(box.x1 - box.x0 + 2 * margin, (box.y1 - box.y0 + 2 * margin) * ratio, bedX / 5));
+  const h = w / ratio;
+  const clamp = (start, size, limit) => Math.min(Math.max(start, 0), Math.max(limit - size, 0));
+  const cx = (box.x0 + box.x1) / 2;
+  const cy = bedY - (box.y0 + box.y1) / 2;
+  return { x: clamp(cx - w / 2, w, bedX), y: clamp(cy - h / 2, h, bedY), w, h };
+}
+
 const COLOR_RE = /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 const MISSING = new Set(["unknown", "unavailable", "", undefined, null]);
 
@@ -182,6 +203,7 @@ class PclPrintersCard extends HTMLElement {
       show_offline: true,
       history: 5,
       queue: true,
+      objects: true,
       ...(config || {}),
     };
     this._queueRender();
@@ -575,7 +597,7 @@ class PclPrintersCard extends HTMLElement {
       </div>
       <div class="top ${camera ? "with-camera" : ""}">
         ${camera}
-        <div class="side">${this._promptHtml(p, offline)}${job}${stats}${controls}${this._queueHtml(p, offline)}${this._historyHtml(p)}</div>
+        <div class="side">${this._promptHtml(p, offline)}${job}${this._objectsHtml(p, state)}${stats}${controls}${this._queueHtml(p, offline)}${this._historyHtml(p)}</div>
       </div>
       ${this._toolsHtml(p)}`;
   }
@@ -771,6 +793,86 @@ class PclPrintersCard extends HTMLElement {
       </div>`;
   }
 
+  // The objects of the print on its bed, from the Objects sensor, as Prusa
+  // Connect's printer page draws them: each object's outline from the file, its
+  // number, and a list beside it to cancel one. Cancelling skips the object for
+  // the rest of the print; the printer prints the others. One object needs no
+  // choice: cancelling it is stopping the print.
+  _objectsHtml(p, state) {
+    if (this._config.objects === false || !OBJECT_STATES.has(state)) return "";
+    const id = p.find("sensor", "objects");
+    const s = this._st(id);
+    const objects = (s?.attributes?.objects || []).filter((o) => Number.isInteger(o?.id));
+    if (MISSING.has(s?.state) || objects.length < 2) return "";
+    const nameOf = (o) => o.name || `Object ${o.id + 1}`;
+    const confirm = (o) => `Cancel ${nameOf(o)} on ${p.name}? The printer skips it for the rest of the print and prints the others.`;
+    const cancelAttrs = (o) => `data-cancel-object="${esc(o.id)}" data-objects="${esc(id)}" data-confirm="${esc(confirm(o))}"`;
+    const done = objects.filter((o) => o.cancelled).length;
+
+    const rows = objects
+      .map(
+        (o) => `
+        <div class="orow ${o.cancelled ? "cancelled" : ""}">
+          <span class="onum">${o.id + 1}</span>
+          <span class="oname" title="${esc(nameOf(o))}">${esc(nameOf(o))}</span>
+          ${o.cancelled
+            ? `<span class="status mini tone-stopped">Cancelled</span>`
+            : `<button class="obtn" ${cancelAttrs(o)} aria-label="${esc(`Cancel ${nameOf(o)}`)}">Cancel</button>`}
+        </div>`,
+      )
+      .join("");
+
+    return `
+      <div class="objects">
+        <div class="qtitle">
+          <span class="htitle-text" data-more="${esc(id)}">Objects${done ? ` <span class="muted">· ${done} of ${objects.length} cancelled</span>` : ""}</span>
+        </div>
+        ${this._bedHtml(p, objects, nameOf, cancelAttrs)}
+        <div class="olist">${rows}</div>
+      </div>`;
+  }
+
+  // The objects that have an outline, drawn on the part of the bed that holds
+  // them. The file measures from the bed's front left corner, so y is turned
+  // over to put the front at the bottom. No outline, no drawing: the list stays.
+  _bedHtml(p, objects, nameOf, cancelAttrs) {
+    const drawn = objects
+      .map((o) => ({ o, points: (o.outline || []).filter((pt) => Array.isArray(pt) && pt.every(Number.isFinite)) }))
+      .filter((d) => d.points.length >= 3);
+    if (!drawn.length) return "";
+    const all = drawn.flatMap((d) => d.points);
+    const xs = all.map((pt) => pt[0]);
+    const ys = all.map((pt) => pt[1]);
+    const box = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+    const attrs = this._st(p.state)?.attributes || {};
+    const bedX = num(attrs.build_volume_x) || box.x1 + 10;
+    const bedY = num(attrs.build_volume_y) || box.y1 + 10;
+    const view = cropToObjects(box, bedX, bedY);
+    const flip = (y) => bedY - y;
+    const label = view.w / 22;
+
+    const shapes = drawn
+      .map(({ o, points }) => {
+        const pts = points.map(([x, y]) => `${+x.toFixed(1)},${+flip(y).toFixed(1)}`).join(" ");
+        const cx = points.reduce((sum, pt) => sum + pt[0], 0) / points.length;
+        const cy = flip(points.reduce((sum, pt) => sum + pt[1], 0) / points.length);
+        const pick = o.cancelled ? "" : cancelAttrs(o);
+        return `
+          <g class="obj ${o.cancelled ? "cancelled" : ""}" ${pick}>
+            <title>${esc(nameOf(o))}${o.cancelled ? " (cancelled)" : ""}</title>
+            <polygon points="${pts}" vector-effect="non-scaling-stroke"></polygon>
+            <text x="${+cx.toFixed(1)}" y="${+cy.toFixed(1)}" font-size="${+label.toFixed(2)}">${o.id + 1}</text>
+          </g>`;
+      })
+      .join("");
+    return `
+      <svg class="bed" viewBox="${+view.x.toFixed(1)} ${+view.y.toFixed(1)} ${+view.w.toFixed(1)} ${+view.h.toFixed(1)}"
+           preserveAspectRatio="xMidYMid meet" role="img" aria-label="The objects on the bed">
+        <rect class="plate" x="0" y="0" width="${bedX}" height="${bedY}" vector-effect="non-scaling-stroke"></rect>
+        ${shapes}
+      </svg>`;
+  }
+
   // Recent prints, as Prusa Connect's jobs table lists them: how each ended,
   // the file, when it started and how long it ran.
   _historyHtml(p) {
@@ -944,6 +1046,25 @@ class PclPrintersCard extends HTMLElement {
           bubbles: true,
           composed: true,
           detail: { config: { entity: d.prompt, tap_action: tap }, action: "tap" },
+        }),
+      );
+      return;
+    }
+    const object = path.find((el) => el?.dataset?.cancelObject !== undefined && el?.dataset?.objects);
+    if (object) {
+      ev.stopPropagation();
+      const d = object.dataset;
+      const tap = {
+        action: "perform-action",
+        perform_action: "prusa_connect.cancel_object",
+        data: { entity_id: d.objects, object: d.cancelObject },
+        confirmation: { text: d.confirm },
+      };
+      this.dispatchEvent(
+        new CustomEvent("hass-action", {
+          bubbles: true,
+          composed: true,
+          detail: { config: { entity: d.objects, tap_action: tap }, action: "tap" },
         }),
       );
       return;
@@ -1201,6 +1322,36 @@ const STYLE = `
   .qrm:hover { color: var(--error-color, #db4437) !important; }
   .qbtn[disabled] { opacity: .25; cursor: default; }
   .qbtn ha-icon { --mdc-icon-size: 18px; }
+  /* The print's objects: the bed drawn in Prusa Connect's printing color, cancelled ones greyed out. */
+  .objects { font-size: 0.92em; display: grid; gap: 6px; }
+  .bed { display: block; width: 100%; max-height: 260px; }
+  .bed .plate { fill: rgba(127,127,127,.08); stroke: var(--divider-color, rgba(127,127,127,.35)); stroke-width: 1; }
+  .bed .obj polygon {
+    fill: color-mix(in srgb, var(--p-printing) 30%, transparent); stroke: var(--p-printing); stroke-width: 1.5;
+    stroke-linejoin: round; transition: fill 120ms;
+  }
+  .bed .obj:not(.cancelled) { cursor: pointer; }
+  .bed .obj:not(.cancelled):hover polygon { fill: color-mix(in srgb, var(--error-color, #db4437) 45%, transparent); stroke: var(--error-color, #db4437); }
+  .bed .obj.cancelled polygon { fill: rgba(127,127,127,.18); stroke: var(--p-muted); stroke-dasharray: 4 3; }
+  .bed .obj text {
+    fill: var(--primary-text-color); text-anchor: middle; dominant-baseline: central; font-family: var(--pcl-mono);
+    font-weight: 600; pointer-events: none;
+  }
+  .bed .obj.cancelled text { fill: var(--secondary-text-color); text-decoration: line-through; }
+  .olist { display: grid; }
+  .orow {
+    display: grid; grid-template-columns: 2em minmax(0, 1fr) auto; align-items: center; gap: 8px;
+    padding: 3px 6px; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.15));
+  }
+  .orow:last-child { border-bottom: none; }
+  .onum { font-family: var(--pcl-mono); color: var(--secondary-text-color); text-align: right; font-variant-numeric: tabular-nums; }
+  .oname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .orow.cancelled .oname { color: var(--secondary-text-color); text-decoration: line-through; }
+  .obtn {
+    padding: 2px 10px; border-radius: 8px; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); background: none;
+    color: var(--error-color, #db4437); font: inherit; font-size: 0.92em; cursor: pointer;
+  }
+  .obtn:hover { background: color-mix(in srgb, var(--error-color, #db4437) 12%, transparent); }
   .history { cursor: pointer; font-size: 0.92em; }
   .htitle { color: var(--secondary-text-color); font-weight: 500; padding: 4px 6px; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
   .hrow {
