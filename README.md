@@ -39,13 +39,15 @@ On a phone:
 - **`custom:pcl-queue`**: a view that holds the queue card across the whole width.
 
 A part of a card appears only when the integration gives the entities it needs. Recent prints need
-the integration's *Last print* sensor, the prompt its *Prompt* sensor, the objects its *Objects* sensor, and the queue its *Queue* sensor and the
+the integration's *Last print* sensor, the prompt its *Prompt* sensor, the objects its *Objects*
+sensor, and the queue its *Queue* sensor and the
 [simple-queue](https://github.com/prusa3d/prusa-connect/tree/main/extensions/simple-queue) extension
 in Prusa Connect. These are in pull requests to the integration (print history
 [#23](https://github.com/prusa3d/prusa-connect-homeassistant/pull/23), print queue
-[#25](https://github.com/prusa3d/prusa-connect-homeassistant/pull/25), flow factor
-[#21](https://github.com/prusa3d/prusa-connect-homeassistant/pull/21)), and the prompt is proposed in
-[#26](https://github.com/prusa3d/prusa-connect-homeassistant/issues/26). Until they're released, the cards
+[#25](https://github.com/prusa3d/prusa-connect-homeassistant/pull/25), prompt
+[#30](https://github.com/prusa3d/prusa-connect-homeassistant/pull/30), objects
+[#31](https://github.com/prusa3d/prusa-connect-homeassistant/pull/31), flow factor
+[#21](https://github.com/prusa3d/prusa-connect-homeassistant/pull/21)). Until they're released, the cards
 leave those parts out.
 
 ## Install
